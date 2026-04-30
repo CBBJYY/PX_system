@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>51PM · 培训管理模块 · 原型 v1.4.0</title>
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script type="module">
+  try {
+    const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.0/dist/mermaid.esm.min.mjs')).default;
+    mermaid.initialize({ startOnLoad: false, theme: 'default', flowchart: { curve: 'basis' }, securityLevel:'loose' });
+    window.mermaid = mermaid;
+  } catch(e){ console.warn('mermaid load failed:', e); }
+</script>
+</head>
+<body>
+<div class="layout">
+  <!-- ========== 侧边栏 ========== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo">🎓</span>
+      <div>
+        <div class="brand-title">51PM 培训管理</div>
+        <div class="brand-sub">Training Module · <span id="protoVer">v1.4.0</span></div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="javascript:void(0)" class="nav-item active" data-view="dashboard"><span>📊</span>培训仪表盘</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="calendar"><span>📅</span>培训日历</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="list"><span>📋</span>培训列表</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="submit"><span>📝</span>培训提报</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="detail"><span>🔍</span>培训详情</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="task"><span>✅</span>我的任务（工时+问卷）</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="kb"><span>📚</span>知识库</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="bot"><span>🤖</span>企微机器人</a>
+      <a href="javascript:void(0)" class="nav-item" data-view="flow"><span>🧭</span>流程图</a>
+    </nav>
+    <div class="user-card">
+      <div class="avatar">N</div>
+      <div>
+        <div class="u-name">当前用户 · 培训负责人</div>
+        <div class="u-dept">项目交付部</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== 主内容区 ========== -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><span id="crumbView">培训仪表盘</span><span class="ver-tag" title="原型版本">v1.4.0</span></div>
+      <div class="top-actions">
+        <input class="search" placeholder="🔎 搜索培训 / 讲师 / 标签" />
+        <button class="btn ghost">🔔</button>
+        <button class="btn primary" id="newBtn">＋ 新建培训提报</button>
+      </div>
+    </header>
+
+    <!-- ========== 视图: 仪表盘 ========== -->
+    <section class="view active" id="view-dashboard">
+      <div class="filters">
+        <select><option>2026 全年</option><option>本季度</option><option>本月</option></select>
+        <select>
+          <option>全部类型</option>
+          <option>场景美术</option><option>模型</option><option>特效</option>
+          <option>管理/流程/规范</option><option>开发</option><option>工具使用</option>
+          <option>设计</option><option>经验分享</option>
+        </select>
+        <select><option>全部级别</option><option>公司级</option><option>部门级</option></select>
+      </div>
+
+      <!-- 顶部 KPI -->
+      <div class="kpi-row kpi-row-3">
+        <div class="kpi-big">
+          <div class="kpi-label">已完成培训次数</div>
+          <div class="kpi-num">45</div>
+          <div class="kpi-sub up">↑ 18% 同比去年</div>
+        </div>
+        <div class="kpi-big alt">
+          <div class="kpi-label">累计培训人次</div>
+          <div class="kpi-num">1,286</div>
+          <div class="kpi-sub up">↑ 24% 同比去年</div>
+        </div>
+        <div class="kpi-big month">
+          <div class="kpi-label">本月培训次数</div>
+          <div class="kpi-num">7</div>
+          <div class="kpi-sub up">↑ 2 场 环比上月</div>
+        </div>
+      </div>
+
+      <!-- 排行榜区 -->
+      <div class="section-h sec-rank">已完成培训排行榜</div>
+      <div class="rank-grid sec-rank">
+        <div class="panel rank-panel">
+          <div class="panel-h"><h3>培训排行榜 - 个人</h3><span class="hint">培训次数</span></div>
+          <div class="rank-list" id="rankPerson"></div>
+        </div>
+        <div class="panel rank-panel">
+          <div class="panel-h"><h3>培训排行榜 - 四级组织</h3><span class="hint">培训次数</span></div>
+          <div class="rank-list" id="rankOrg4"></div>
+        </div>
+        <div class="panel rank-panel">
+          <div class="panel-h"><h3>培训排行榜 - 三级组织</h3><span class="hint">培训次数</span></div>
+          <div class="rank-list" id="rankOrg3"></div>
+        </div>
+      </div>
+
+      <!-- 分布区 -->
+      <div class="section-h sec-dist">已完成培训分布</div>
+      <div class="dist-grid sec-dist">
+        <div class="panel pie-panel">
+          <div class="panel-h"><h3>培训类型分布</h3></div>
+          <div class="chart-wrap"><canvas id="chartType"></canvas></div>
+        </div>
+        <div class="panel pie-panel">
+          <div class="panel-h"><h3>培训针对人员分布</h3></div>
+          <div class="chart-wrap"><canvas id="chartAud"></canvas></div>
+        </div>
+      </div>
+
+      <!-- TOP1 奖杯人物卡（置顶） -->
+      <div class="section-h sec-top1">单项评分 TOP1</div>
+      <div class="trophy-grid sec-top1">
+        <!-- 实用性 TOP1：女性形象（金色背景） -->
+        <div class="trophy-card practical">
+          <div class="trophy-watermark">A</div>
+          <div class="trophy-icon">🏆</div>
+          <div class="trophy-avatar">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <radialGradient id="bgA" cx="50%" cy="40%" r="70%">
+                  <stop offset="0" stop-color="#fff7ed"/><stop offset="1" stop-color="#fbbf24"/>
+                </radialGradient>
+                <linearGradient id="skinA" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#fde6cf"/><stop offset="1" stop-color="#f5c79a"/>
+                </linearGradient>
+                <linearGradient id="jacketA" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#374151"/><stop offset="1" stop-color="#111827"/>
+                </linearGradient>
+                <linearGradient id="hairA" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#3b2419"/><stop offset="1" stop-color="#1f1310"/>
+                </linearGradient>
+              </defs>
+              <rect width="200" height="200" fill="url(#bgA)"/>
+              <!-- 身体/夹克 -->
+              <path d="M30 200 C30 155 60 138 100 138 C140 138 170 155 170 200 Z" fill="url(#jacketA)"/>
+              <path d="M100 138 L100 200 M85 200 L85 165 M115 200 L115 165" stroke="#1f2937" stroke-width="1.2" opacity=".6"/>
+              <!-- 拉链 -->
+              <line x1="100" y1="148" x2="100" y2="200" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <!-- 颈 -->
+              <path d="M85 138 Q100 145 115 138 L115 125 L85 125 Z" fill="url(#skinA)"/>
+              <!-- 头 -->
+              <ellipse cx="100" cy="98" rx="36" ry="42" fill="url(#skinA)"/>
+              <!-- 头发：女性中长发 -->
+              <path d="M64 92 C58 60 80 48 100 48 C124 48 144 62 138 96 C138 80 122 72 110 76 C112 72 108 70 100 70 C82 70 70 80 64 92 Z" fill="url(#hairA)"/>
+              <path d="M68 110 C58 130 64 150 78 156 L88 138 C76 130 70 120 68 110 Z" fill="url(#hairA)"/>
+              <path d="M132 110 C142 130 136 150 122 156 L112 138 C124 130 130 120 132 110 Z" fill="url(#hairA)"/>
+              <!-- 刘海 -->
+              <path d="M70 88 Q90 70 130 80 Q120 92 100 92 Q80 92 70 88 Z" fill="url(#hairA)"/>
+              <!-- 眉 -->
+              <path d="M82 96 Q88 92 94 96" stroke="#3b2419" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <path d="M106 96 Q112 92 118 96" stroke="#3b2419" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <!-- 眼 -->
+              <ellipse cx="88" cy="105" rx="3" ry="4" fill="#1f2937"/>
+              <ellipse cx="112" cy="105" rx="3" ry="4" fill="#1f2937"/>
+              <circle cx="89" cy="104" r="1" fill="#fff"/>
+              <circle cx="113" cy="104" r="1" fill="#fff"/>
+              <!-- 鼻 -->
+              <path d="M100 110 Q98 118 100 122" stroke="#d4a07a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              <!-- 嘴：微笑 -->
+              <path d="M92 126 Q100 132 108 126" stroke="#9c4221" stroke-width="2" fill="#f87171" stroke-linecap="round"/>
+              <!-- 腮红 -->
+              <ellipse cx="78" cy="116" rx="5" ry="3" fill="#fca5a5" opacity=".5"/>
+              <ellipse cx="122" cy="116" rx="5" ry="3" fill="#fca5a5" opacity=".5"/>
+              <!-- 徽标 -->
+              <rect x="138" y="172" width="14" height="10" rx="2" fill="#fbbf24"/>
+              <text x="145" y="180" font-size="7" font-weight="700" fill="#7c2d12" text-anchor="middle">EC</text>
+            </svg>
+          </div>
+          <div class="trophy-cat">实用性 TOP1</div>
+          <div class="trophy-title">《故障排查实战》</div>
+          <div class="trophy-meta">主讲人 · 讲师 A</div>
+          <div class="trophy-score"><b>4.95</b><span>/ 5.00</span></div>
+        </div>
+
+        <!-- 专业性 TOP1：男性戴眼镜（蓝紫背景） -->
+        <div class="trophy-card pro">
+          <div class="trophy-watermark">B</div>
+          <div class="trophy-icon">🏆</div>
+          <div class="trophy-avatar">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <radialGradient id="bgB" cx="50%" cy="40%" r="70%">
+                  <stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#60a5fa"/>
+                </radialGradient>
+                <linearGradient id="skinB" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#fde6cf"/><stop offset="1" stop-color="#f0b888"/>
+                </linearGradient>
+                <linearGradient id="jacketB" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#374151"/><stop offset="1" stop-color="#0f172a"/>
+                </linearGradient>
+              </defs>
+              <rect width="200" height="200" fill="url(#bgB)"/>
+              <!-- 身体 -->
+              <path d="M22 200 C22 152 55 134 100 134 C145 134 178 152 178 200 Z" fill="url(#jacketB)"/>
+              <line x1="100" y1="146" x2="100" y2="200" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <!-- 颈 -->
+              <path d="M86 134 Q100 142 114 134 L114 122 L86 122 Z" fill="url(#skinB)"/>
+              <!-- 头 -->
+              <ellipse cx="100" cy="92" rx="38" ry="42" fill="url(#skinB)"/>
+              <!-- 头发：男性短发偏分 -->
+              <path d="M62 84 C62 58 78 46 100 46 C126 46 140 58 140 84 Q138 70 122 68 Q120 76 110 78 Q88 80 78 88 Q70 86 62 84 Z" fill="#3b2419"/>
+              <!-- 圆框眼镜 -->
+              <circle cx="86" cy="100" r="9" fill="none" stroke="#1f2937" stroke-width="2.2"/>
+              <circle cx="114" cy="100" r="9" fill="none" stroke="#1f2937" stroke-width="2.2"/>
+              <line x1="95" y1="100" x2="105" y2="100" stroke="#1f2937" stroke-width="2"/>
+              <line x1="77" y1="100" x2="72" y2="98" stroke="#1f2937" stroke-width="2"/>
+              <line x1="123" y1="100" x2="128" y2="98" stroke="#1f2937" stroke-width="2"/>
+              <!-- 眼 -->
+              <circle cx="86" cy="100" r="2.5" fill="#1f2937"/>
+              <circle cx="114" cy="100" r="2.5" fill="#1f2937"/>
+              <circle cx="87" cy="99" r="0.8" fill="#fff"/>
+              <circle cx="115" cy="99" r="0.8" fill="#fff"/>
+              <!-- 眉 -->
+              <path d="M78 88 Q86 84 94 88" stroke="#3b2419" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <path d="M106 88 Q114 84 122 88" stroke="#3b2419" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <!-- 鼻 -->
+              <path d="M100 108 Q97 116 100 120" stroke="#cf885d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              <!-- 嘴 -->
+              <path d="M92 126 Q100 130 108 126" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <!-- 胡渣 -->
+              <ellipse cx="100" cy="130" rx="14" ry="3" fill="#3b2419" opacity=".15"/>
+              <!-- 徽标 -->
+              <rect x="138" y="172" width="14" height="10" rx="2" fill="#60a5fa"/>
+              <text x="145" y="180" font-size="7" font-weight="700" fill="#1e3a8a" text-anchor="middle">EC</text>
+            </svg>
+          </div>
+          <div class="trophy-cat">专业性 TOP1</div>
+          <div class="trophy-title">《信号完整性分析》</div>
+          <div class="trophy-meta">主讲人 · 讲师 C</div>
+          <div class="trophy-score"><b>4.92</b><span>/ 5.00</span></div>
+        </div>
+
+        <!-- 互动性 TOP1：男性微笑（绿背景） -->
+        <div class="trophy-card inter">
+          <div class="trophy-watermark">C</div>
+          <div class="trophy-icon">🏆</div>
+          <div class="trophy-avatar">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <radialGradient id="bgC" cx="50%" cy="40%" r="70%">
+                  <stop offset="0" stop-color="#ecfdf5"/><stop offset="1" stop-color="#34d399"/>
+                </radialGradient>
+                <linearGradient id="skinC" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#fde6cf"/><stop offset="1" stop-color="#f0b888"/>
+                </linearGradient>
+                <linearGradient id="jacketC" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b1220"/>
+                </linearGradient>
+              </defs>
+              <rect width="200" height="200" fill="url(#bgC)"/>
+              <path d="M22 200 C22 152 55 134 100 134 C145 134 178 152 178 200 Z" fill="url(#jacketC)"/>
+              <line x1="100" y1="146" x2="100" y2="200" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <path d="M86 134 Q100 142 114 134 L114 122 L86 122 Z" fill="url(#skinC)"/>
+              <ellipse cx="100" cy="92" rx="38" ry="42" fill="url(#skinC)"/>
+              <!-- 头发：蓬松短发 -->
+              <path d="M60 84 C58 56 80 44 100 44 C124 44 144 60 142 90 Q132 72 116 70 Q112 78 96 78 Q78 78 68 86 Q64 86 60 84 Z" fill="#2a1a13"/>
+              <!-- 眉毛 -->
+              <path d="M78 90 Q86 86 94 90" stroke="#2a1a13" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <path d="M106 90 Q114 86 122 90" stroke="#2a1a13" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <!-- 眼睛：大眼笑 -->
+              <ellipse cx="86" cy="103" rx="3.5" ry="4.5" fill="#1f2937"/>
+              <ellipse cx="114" cy="103" rx="3.5" ry="4.5" fill="#1f2937"/>
+              <circle cx="87.5" cy="101.5" r="1.2" fill="#fff"/>
+              <circle cx="115.5" cy="101.5" r="1.2" fill="#fff"/>
+              <!-- 鼻 -->
+              <path d="M100 110 Q97 118 100 122" stroke="#cf885d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              <!-- 嘴：大笑 -->
+              <path d="M88 126 Q100 138 112 126 Q108 134 100 134 Q92 134 88 126 Z" fill="#dc2626"/>
+              <path d="M88 126 Q100 130 112 126" stroke="#fff" stroke-width="1.2" fill="none"/>
+              <!-- 腮红 -->
+              <ellipse cx="76" cy="116" rx="5" ry="3" fill="#fca5a5" opacity=".4"/>
+              <ellipse cx="124" cy="116" rx="5" ry="3" fill="#fca5a5" opacity=".4"/>
+              <!-- 徽标 -->
+              <rect x="138" y="172" width="14" height="10" rx="2" fill="#34d399"/>
+              <text x="145" y="180" font-size="7" font-weight="700" fill="#064e3b" text-anchor="middle">EC</text>
+            </svg>
+          </div>
+          <div class="trophy-cat">互动性 TOP1</div>
+          <div class="trophy-title">《设计思维工作坊》</div>
+          <div class="trophy-meta">主讲人 · 讲师 D</div>
+          <div class="trophy-score"><b>4.88</b><span>/ 5.00</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 培训日历 ========== -->
+    <section class="view" id="view-calendar">
+      <div class="cal-toolbar">
+        <button class="btn ghost">‹ 上月</button>
+        <h2>2026 年 4 月</h2>
+        <button class="btn ghost">下月 ›</button>
+        <span class="legend">
+          <i class="dot t1"></i>场景美术
+          <i class="dot t2"></i>模型
+          <i class="dot t3"></i>特效
+          <i class="dot t4"></i>管理/流程/规范
+          <i class="dot t5"></i>开发
+          <i class="dot t6"></i>工具使用
+          <i class="dot t7"></i>设计
+          <i class="dot t8"></i>经验分享
+          <i class="dot tx"></i>已取消
+        </span>
+      </div>
+      <div class="calendar" id="calendar"></div>
+      <div class="upcoming">
+        <h3>近期培训</h3>
+        <ul>
+          <li><b>04-30 14:00</b> · 《Electron 桌面应用快速上手》 · 讲师A · 线上 <span class="tag t6">工具使用</span></li>
+          <li><b>05-06 10:00</b> · 《OKR 复盘工作坊》 · 讲师B · A 区 301 <span class="tag t4">管理/流程/规范</span></li>
+          <li><b>05-12 15:30</b> · 《信号完整性分析》 · 讲师C · 线上 <span class="tag t5">开发</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 培训列表 ========== -->
+    <section class="view" id="view-list">
+      <div class="filters">
+        <select><option>全部状态</option><option>待确认</option><option>已确认</option><option>已发布</option><option>已完成</option><option>已取消</option></select>
+        <select>
+          <option>全部类型</option>
+          <option>场景美术</option><option>模型</option><option>特效</option>
+          <option>管理/流程/规范</option><option>开发</option><option>工具使用</option>
+          <option>设计</option><option>经验分享</option>
+        </select>
+        <input class="search" placeholder="搜索培训名称 / 主讲人" />
+        <button class="btn primary">批量导出 Excel</button>
+      </div>
+      <table class="table">
+        <thead><tr><th><input type="checkbox"/></th><th>培训主题</th><th>主讲人</th><th>类型</th><th>时间</th><th>地点</th><th>参与/出席</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td><input type="checkbox"/></td><td>故障排查实战</td><td>讲师A</td><td><span class="tag t5">开发</span></td><td>2026-04-12 14:00</td><td>线上 · 内部会议</td><td>32 / 30</td><td><span class="badge done">已完成</span></td><td><a>详情</a> · <a>导出</a></td></tr>
+          <tr><td><input type="checkbox"/></td><td>OKR 复盘工作坊</td><td>讲师B</td><td><span class="tag t4">管理/流程/规范</span></td><td>2026-05-06 10:00</td><td>A 区 301</td><td>40 / —</td><td><span class="badge pub">已发布</span></td><td><a>详情</a></td></tr>
+          <tr><td><input type="checkbox"/></td><td>Electron 桌面应用快速上手</td><td>讲师A</td><td><span class="tag t6">工具使用</span></td><td>2026-04-30 14:00</td><td>线上</td><td>25 / —</td><td><span class="badge confirm">已确认</span></td><td><a>详情</a></td></tr>
+          <tr><td><input type="checkbox"/></td><td>信号完整性分析</td><td>讲师C</td><td><span class="tag t5">开发</span></td><td>2026-05-12 15:30</td><td>线上</td><td>—</td><td><span class="badge wait">待确认</span></td><td><a>查看</a> · <a>联系主讲人</a></td></tr>
+          <tr><td><input type="checkbox"/></td><td>设计思维工作坊（已取消）</td><td>讲师D</td><td><span class="tag tx">设计</span></td><td>2026-04-20 09:30</td><td>B 区 大会议室</td><td>—</td><td><span class="badge cancel">已取消</span></td><td><a>详情</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ========== 视图: 培训提报 ========== -->
+    <section class="view" id="view-submit">
+      <div class="panel">
+        <div class="panel-h"><h3>📝 新建培训提报</h3><span class="hint">主讲人个人信息由系统自动回显</span></div>
+        <form class="form" onsubmit="return false">
+          <div class="row two">
+            <label>主讲人 <input value="讲师A" disabled /></label>
+            <label>所属部门 <input value="项目交付 / 平台组" disabled /></label>
+          </div>
+          <label>培训主题 <input placeholder="例如：K8s 故障排查实战" /></label>
+          <label>培训内容简介 <textarea rows="3" placeholder="本次培训覆盖……"></textarea></label>
+          <div class="row three">
+            <label>预计时长（小时） <input type="number" value="1.5" step="0.5" /></label>
+            <label>培训类型
+              <select>
+                <option>场景美术</option><option>模型</option><option>特效</option>
+                <option>管理/流程/规范</option><option>开发</option><option>工具使用</option>
+                <option>设计</option><option>经验分享</option>
+              </select>
+            </label>
+            <label>级别
+              <select><option>部门级</option><option>公司级</option></select>
+            </label>
+          </div>
+          <div class="row two">
+            <label>培训对象 <input placeholder="例如：研发全员 / 平台组 / 部门 Leader" /></label>
+            <label>计划培训日期 <input type="datetime-local" /></label>
+          </div>
+          <label>培训地点
+            <div class="seg"><label><input type="radio" name="loc" checked />线上</label><label><input type="radio" name="loc" />线下</label></div>
+            <input placeholder="线上：会议链接；线下：会议室" />
+          </label>
+          <div class="actions">
+            <button type="button" class="btn ghost">取消</button>
+            <button type="button" class="btn primary">提交</button>
+          </div>
+          <div class="tip">提交后状态将变为「待确认」，站内信+企微同步通知培训负责人。负责人与主讲人沟通达成一致后，由负责人修改培训信息并通知主讲人确认，流程中不会驳回。</div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 培训详情 ========== -->
+    <section class="view" id="view-detail">
+      <div class="detail-head">
+        <div>
+          <div class="d-title">《故障排查实战》</div>
+          <div class="d-meta">主讲人 讲师A · 项目交付部 · 2026-04-12 14:00 · 线上 · 内部会议</div>
+        </div>
+        <div>
+          <span class="badge done">已完成</span>
+          <button class="btn ghost">📤 发送培训通知</button>
+          <button class="btn ghost">📦 归档至知识库</button>
+          <button class="btn primary">⬇ 导出本场数据</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <a class="tab active" data-tab="t-info">基本信息</a>
+        <a class="tab" data-tab="t-mat">培训材料</a>
+        <a class="tab" data-tab="t-part">参与人</a>
+        <a class="tab" data-tab="t-survey">问卷</a>
+        <a class="tab" data-tab="t-data">数据</a>
+        <a class="tab" data-tab="t-log">变更记录</a>
+      </div>
+
+      <div class="tab-pane active" id="t-info">
+        <div class="grid-2">
+          <div class="panel"><div class="panel-h"><h3>培训信息</h3><a class="link">编辑</a></div>
+            <ul class="kv">
+              <li><span>培训主题</span><b>故障排查实战</b></li>
+              <li><span>培训类型</span><b>开发</b></li>
+              <li><span>级别</span><b>公司级</b></li>
+              <li><span>预计时长</span><b>1.5 小时</b></li>
+              <li><span>培训对象</span><b>研发全员（约 30 人）</b></li>
+              <li><span>地点 / 链接</span><b>内部会议 #xxx-xxx-xxx</b></li>
+              <li><span>状态</span><b>已完成</b></li>
+            </ul>
+          </div>
+          <div class="panel"><div class="panel-h"><h3>关键提醒</h3></div>
+            <ul class="reminders">
+            <li>✅ 已自动创建 30 条培训工时任务</li>
+            <li>✅ 培训通知已发送至参与人（站内信）</li>
+            <li>⏰ 当天 14:00 企微机器人大群提醒已排程</li>
+            <li>📅 问卷与工时需在结束 24h 内提交，23:00 机器人会催办</li>
+            <li>📥 录屏视频已上传 · 时长 1h28m</li>
+          </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="t-mat">
+        <div class="panel">
+          <div class="panel-h"><h3>培训材料</h3>
+            <div><button class="btn ghost">＋ 上传文件</button> <button class="btn ghost">🔗 添加链接</button> <button class="btn ghost">🎬 上传录屏</button></div>
+          </div>
+          <div class="mat-list">
+            <div class="mat"><span class="mi">📑</span><div><div class="mn">故障排查-讲义.pdf</div><div class="mm">PDF · 8.3MB · 讲师A 上传</div></div><div><a>预览</a> · <a>下载</a></div></div>
+            <div class="mat"><span class="mi">📊</span><div><div class="mn">案例分析.pptx</div><div class="mm">PPT · 12.1MB</div></div><div><a>预览</a> · <a>下载</a></div></div>
+            <div class="mat"><span class="mi">🔗</span><div><div class="mn">企微在线文档：常见命令速查</div><div class="mm">外链 · 内部文档</div></div><div><a>打开</a></div></div>
+            <div class="mat"><span class="mi">🎬</span><div><div class="mn">培训录屏-20260412.mp4</div><div class="mm">视频 · 86MB · 时长 1h28m</div></div><div><a>在线播放</a> · <a>归档</a></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="t-part">
+        <div class="panel">
+          <div class="panel-h"><h3>参与人（30 计划 / 32 实际出席）</h3>
+            <div><button class="btn ghost">＋ 按部门添加</button> <button class="btn ghost">＋ 选人</button></div>
+          </div>
+          <table class="table">
+            <thead><tr><th>姓名</th><th>部门</th><th>出席状态</th><th>工时提交时间</th><th>评分（实/专/互）</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>用户A</td><td>平台组</td><td><span class="badge done">已出席</span></td><td>04-12 15:42</td><td>5 / 5 / 4</td><td><a>查看</a> · <a>豁免</a></td></tr>
+              <tr><td>用户B</td><td>前端组</td><td><span class="badge done">已出席</span></td><td>04-12 16:01</td><td>5 / 5 / 5</td><td><a>查看</a></td></tr>
+              <tr><td>用户C</td><td>后端组</td><td><span class="badge wait">未出席</span></td><td>—</td><td>—</td><td><a>豁免</a> · <a>移除</a></td></tr>
+              <tr><td>用户D</td><td>测试组</td><td><span class="badge cancel">已豁免</span></td><td>—</td><td>—</td><td><a>取消豁免</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="t-survey">
+        <div class="panel">
+          <div class="panel-h"><h3>问卷配置（与工时填写页合并）</h3></div>
+          <ul class="qlist">
+            <li>① 实用性评分（1-5）<span class="must">必填</span></li>
+            <li>② 专业性评分（1-5）<span class="must">必填</span></li>
+            <li>③ 互动性评分（1-5）<span class="must">必填</span></li>
+            <li>④ 建议与反馈（开放文本）<span class="must">必填</span></li>
+          </ul>
+          <div class="tip">提交工时即视为出席。培训结束 24h 内未提交问卷+工时者默认不出席，当天23:00 企微机器人会发送一次私信催办。</div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="t-data">
+        <div class="grid-3">
+          <div class="stat-card"><div class="stat-label">实际 / 计划</div><div class="stat-value">32 / 30</div><div class="stat-trend up">出席率 107%</div></div>
+          <div class="stat-card"><div class="stat-label">实用性</div><div class="stat-value">4.95</div></div>
+          <div class="stat-card"><div class="stat-label">专业性</div><div class="stat-value">4.80</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>开放建议（按提交时间）</h3></div>
+          <ul class="suggest">
+            <li><b>用户A</b> · 04-12 15:42 — 案例非常贴合实际，希望增加更多排错演示。</li>
+            <li><b>用户B</b> · 04-12 16:01 — 建议提供讲义中的命令脚本下载。</li>
+            <li><b>用户E</b> · 04-12 16:30 — 互动环节略短，可以增加 Q&A 时间。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="t-log">
+        <div class="panel">
+          <div class="panel-h"><h3>变更记录</h3></div>
+          <ul class="timeline">
+            <li><i></i><b>04-05 10:12</b> 讲师A 提交培训提报 · 状态 → 待确认</li>
+            <li><i></i><b>04-05 14:30</b> 负责人与主讲人沟通达成一致 · 负责人修改培训信息（时间/地点）</li>
+            <li><i></i><b>04-05 14:32</b> 系统推送企微私信通知主讲人确认 · 状态 → 已确认</li>
+            <li><i></i><b>04-08 11:00</b> 添加参与人 30 名，自动创建工时任务</li>
+            <li><i></i><b>04-12 14:00</b> 企微机器人大群提醒推送 · 培训开始</li>
+            <li><i></i><b>04-12 23:00</b> 机器人向 3 名未交参与人发送问卷催办</li>
+            <li><i></i><b>04-13 09:00</b> 状态 → 已完成</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 我的任务 ========== -->
+    <section class="view" id="view-task">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-h"><h3>📋 今日任务</h3></div>
+          <ul class="tasks">
+            <li class="task active"><div><div class="tt">授课-培训会丨1.5H</div><div class="tm">《故障排查实战》 · 14:00 · 内部会议</div></div><span class="badge wait">待填写</span></li>
+            <li class="task"><div><div class="tt">项目周报</div><div class="tm">PX_system · 18:00 截止</div></div><span class="badge done">已完成</span></li>
+          </ul>
+          <div class="tip">⚠️ 培训结束 24h 内未提交问卷+工时者默认不出席，当天23:00 企微机器人会发送一次私信催办。</div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>✍️ 工时填写 + 培训评价（同一页面）</h3></div>
+          <form class="form" onsubmit="return false">
+            <label>培训花费时间（小时） <input type="number" value="1.5" step="0.5" /></label>
+            <label>实用性评分 <span class="must">必填</span>
+              <div class="rate" data-name="r1"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+            </label>
+            <label>专业性评分 <span class="must">必填</span>
+              <div class="rate" data-name="r2"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+            </label>
+            <label>互动性评分 <span class="must">必填</span>
+              <div class="rate" data-name="r3"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+            </label>
+            <label>建议与反馈 <span class="must">必填</span>
+              <textarea rows="4" placeholder="对本次培训的建议……"></textarea>
+            </label>
+            <div class="actions">
+              <button type="button" class="btn ghost">暂存</button>
+              <button type="button" class="btn primary">提交（即视为出席）</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 知识库 ========== -->
+    <section class="view" id="view-kb">
+      <div class="filters">
+        <input class="search" placeholder="🔎 搜索标题 / 主讲人 / 标签" />
+        <select>
+          <option>全部分类</option>
+          <option>场景美术</option><option>模型</option><option>特效</option>
+          <option>管理/流程/规范</option><option>开发</option><option>工具使用</option>
+          <option>设计</option><option>经验分享</option>
+        </select>
+        <select><option>按归档时间</option><option>按阅读量</option><option>按评分</option></select>
+      </div>
+      <div class="kb-grid">
+        <div class="kb-card">
+          <div class="kb-cover">🎬</div>
+          <div class="kb-body">
+            <div class="kb-title">故障排查实战</div>
+            <div class="kb-meta">讲师A · 2026-04-12 · <span class="tag t5">开发</span></div>
+            <div class="kb-stats">⭐ 4.95 · 👁 312 · 🎬 视频 + 📑 PDF</div>
+          </div>
+        </div>
+        <div class="kb-card">
+          <div class="kb-cover">📑</div>
+          <div class="kb-body">
+            <div class="kb-title">OKR 复盘工作坊</div>
+            <div class="kb-meta">讲师B · 2026-03-22 · <span class="tag t4">管理/流程/规范</span></div>
+            <div class="kb-stats">⭐ 4.6 · 👁 198 · 📊 PPT</div>
+          </div>
+        </div>
+        <div class="kb-card">
+          <div class="kb-cover">🎬</div>
+          <div class="kb-body">
+            <div class="kb-title">信号完整性分析</div>
+            <div class="kb-meta">讲师C · 2026-02-14 · <span class="tag t5">开发</span></div>
+            <div class="kb-stats">⭐ 4.92 · 👁 421 · 🎬 视频</div>
+          </div>
+        </div>
+        <div class="kb-card">
+          <div class="kb-cover">🔗</div>
+          <div class="kb-body">
+            <div class="kb-title">设计思维工作坊</div>
+            <div class="kb-meta">讲师D · 2026-01-09 · <span class="tag t7">设计</span></div>
+            <div class="kb-stats">⭐ 4.88 · 👁 156 · 🔗 外链</div>
+          </div>
+        </div>
+        <div class="kb-card">
+          <div class="kb-cover">📑</div>
+          <div class="kb-body">
+            <div class="kb-title">代码评审最佳实践</div>
+            <div class="kb-meta">讲师E · 2025-12-15 · <span class="tag t4">管理/流程/规范</span></div>
+            <div class="kb-stats">⭐ 4.5 · 👁 287 · 📑 PDF</div>
+          </div>
+        </div>
+        <div class="kb-card">
+          <div class="kb-cover">🎬</div>
+          <div class="kb-body">
+            <div class="kb-title">新员工入职引导</div>
+            <div class="kb-meta">HR · 2025-11-20 · <span class="tag t8">经验分享</span></div>
+            <div class="kb-stats">⭐ 4.3 · 👁 632 · 🎬 视频</div>
+          </div>
+        </div>
+      </div>
+      <div class="tip">💡 知识库面向全公司成员开放查看；<b>仅培训负责人与系统管理员可编辑/删除/上传</b>。阅读量自动统计，可按热度排序。</div>
+    </section>
+
+    <!-- ========== 视图: 企微机器人 ========== -->
+    <section class="view" id="view-bot">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-h"><h3>🤖 推送规则</h3></div>
+          <ul class="rules">
+            <li><b>培训信息变更通知</b> · 负责人修改后 · 站内信+企微私信主讲人确认 <span class="badge confirm">已开启</span></li>
+            <li><b>当日下午2:00 大群提醒</b> · 仅当天推送 1 次到大群（取代 T-24h） <span class="badge confirm">已开启</span></li>
+            <li><b>当天23:00 问卷催办</b> · 未提交参与人私信一次 · 超24h未交默认不出席 <span class="badge confirm">已开启</span></li>
+            <li><b>培训取消</b> · 二次确认后向参与人推送取消通知 <span class="badge confirm">已开启</span></li>
+            <li><b>周报推送</b> · 每周五 18:00 推送本周培训汇总到大群 <span class="badge confirm">已开启</span></li>
+            <li><b>月报推送</b> · 每月 1 号 10:00 推送上月培训汇总到大群 <span class="badge confirm">已开启</span></li>
+            <li><b>大数据导出</b> · 异步生成完成后通知下载链接 <span class="badge confirm">已开启</span></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>💬 关键词查询模拟</h3></div>
+          <div class="chat">
+            <div class="msg me">近期培训</div>
+            <div class="msg bot">
+              📚 最近 3 场已发布培训：<br>
+              ① 04-30 14:00《Electron 桌面应用快速上手》— 讲师A · 线上 [详情]<br>
+              ② 05-06 10:00《OKR 复盘工作坊》— 讲师B · A301 [详情]<br>
+              ③ 05-12 15:30《信号完整性分析》— 讲师C · 线上 [详情]
+            </div>
+            <div class="msg me">本周报</div>
+            <div class="msg bot">
+              📊 <b>本周培训周报（2026-04-27 ~ 05-03）</b><br>
+              场次：5 场 · 人次：142 · 平均评分：4.6<br>
+              热门类型：开发 · 场景美术<br>
+              TOP 主讲：讲师A（4.9）· 讲师B（4.7）<br>
+              [查看完整周报]
+            </div>
+            <div class="msg me">上月报</div>
+            <div class="msg bot">
+              📈 <b>2026-03 月培训报告</b><br>
+              场次：18 · 人次：512 · 出席率：92% · 平均评分：4.5<br>
+              同比 ↑ 12% · 高分培训 TOP3 已生成<br>
+              [查看完整月报]
+            </div>
+            <div class="msg me">故障排查</div>
+            <div class="msg bot">
+              🎯 匹配到 1 场：<br>《故障排查实战》· 讲师A · 2026-04-12 14:00 · 内部会议<br>
+              📁 材料：讲义.pdf / 案例.pptx / 录屏.mp4 [打开详情]
+            </div>
+            <div class="msg me">明天天气</div>
+            <div class="msg bot">🤔 你可以问我：「近期培训」/「本周报」/「上月报」/「[培训名称]」</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图: 流程图 ========== -->
+    <section class="view" id="view-flow">
+      <div class="panel">
+        <div class="panel-h">
+          <h3>🧭 培训全生命周期流程</h3>
+          <div class="flow-tools" data-target="flow1">
+            <button class="flow-btn" data-act="out" title="缩小">−</button>
+            <span class="flow-zoom" id="zoom-flow1">100%</span>
+            <button class="flow-btn" data-act="in" title="放大">+</button>
+            <button class="flow-btn" data-act="reset" title="重置">↻</button>
+            <button class="flow-btn" data-act="full" title="全屏查看">⛶ 全屏</button>
+          </div>
+        </div>
+        <div class="flow-stage" id="flow1">
+          <div class="mermaid">
+flowchart LR
+    A([👤 主讲人<br/>新建培训提报]) --> B{填写表单<br/>主题/时长/类型/对象/日期}
+    B --> C[/状态: 待确认/]
+    C -->|站内信+企微| D([👨‍💼 培训负责人])
+    D --> D2[与主讲人沟通达成一致<br/>（线下/IM）]
+    D2 --> D3[负责人修改培训信息<br/>主题/时间/参与人/材料]
+    D3 --> D4[🤖 站内信+企微通知主讲人<br/>确认信息变更]
+    D4 --> E[/状态: 已确认<br/>自动写入培训日历/]
+    E --> F[添加参与人<br/>批量按人/部门]
+    F --> G[(自动批量创建工时任务<br/>类型=培训, 时长=培训时长)]
+    F --> H[发布培训通知<br/>站内信推送参与人]
+    H --> I{当天 14:00}
+    I -->|自动| J[🤖 企微机器人<br/>仅当日下午2点推送大群]
+    J --> K([📅 培训开始])
+    K --> L[👥 参与人在【我的任务】<br/>24h 内填写工时 + 三项评分 + 建议]
+    L --> M[(出席状态入库<br/>评价归档为问卷数据)]
+    K --> N{24h 内提交?}
+    N -->|否 · 当天23:00| Q[🤖 企微私信催办<br/>仅当天23点一次]
+    N -->|是| M
+    Q --> O[超时24h未提交<br/>默认不出席 · 工时任务自动删除]
+    M --> R[培训结束 → 状态: 已完成]
+    O --> R
+    R --> S[上传录屏 + 归档至知识库<br/>视频/PDF/PPT/外链]
+    S --> T([📚 全公司可检索/在线播放<br/>阅读量统计])
+    R --> U[📊 仪表盘实时更新<br/>场次/人次/评分/排行榜]
+    R --> V[⬇ 单场/批量导出 Excel<br/>大数据量异步+通知]
+    U --> W[🤖 企微机器人<br/>周报/月报推送到大群<br/>支持周报月报查询]
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h">
+          <h3>🔁 异常分支与边界</h3>
+          <div class="flow-tools" data-target="flow2">
+            <button class="flow-btn" data-act="out">−</button>
+            <span class="flow-zoom" id="zoom-flow2">100%</span>
+            <button class="flow-btn" data-act="in">+</button>
+            <button class="flow-btn" data-act="reset">↻</button>
+            <button class="flow-btn" data-act="full">⛶ 全屏</button>
+          </div>
+        </div>
+        <div class="flow-stage" id="flow2">
+          <div class="mermaid">
+flowchart TB
+    X1[培训负责人取消培训] --> X2{二次确认}
+    X2 -->|确认| X3[删除所有参与人工时任务]
+    X3 --> X4[🤖 企微推送取消通知]
+    X4 --> X5[日历条目标记: 已取消（不删除）]
+
+    Y1[参与人被移出名单] --> Y2{已提交工时?}
+    Y2 -->|是| Y3[数据保留, 出席=已移出, 不计入出席率]
+    Y2 -->|否| Y4[直接移除, 同步通知]
+
+    Z1[导出 > 1000 行] --> Z2[服务端异步生成]
+    Z2 --> Z3[完成后站内信+🤖企微推送下载链接]
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h">
+          <h3>👥 角色与权限</h3>
+          <div class="flow-tools" data-target="flow3">
+            <button class="flow-btn" data-act="out">−</button>
+            <span class="flow-zoom" id="zoom-flow3">100%</span>
+            <button class="flow-btn" data-act="in">+</button>
+            <button class="flow-btn" data-act="reset">↻</button>
+            <button class="flow-btn" data-act="full">⛶ 全屏</button>
+          </div>
+        </div>
+        <div class="flow-stage" id="flow3">
+          <div class="mermaid">
+flowchart LR
+    R1[培训主讲人] -->|新建提报自有培训<br/>上传材料·查看知识库| M0[培训记录]
+    R2[培训负责人] -->|修改/发布/参与人<br/>问卷/导出/归档<br/>编辑知识库| M0
+    R3[培训参与人] -->|查看日历/任务<br/>填写工时+评价<br/>查看知识库| M0
+    R4[系统管理员] -->|模块配置/分类/权限<br/>机器人规则<br/>编辑知识库| M0
+    M0 --> KB[(📚 知识库)]
+    KB -.全员可查看.-> KBR[所有员工]
+    KB -.可编辑.-> KBE[培训负责人 / 系统管理员]
+          </div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ========== 培训详情卡片 Modal ========== -->
+<div class="modal-mask" id="eventModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <button class="modal-close" id="eventModalClose" aria-label="关闭">×</button>
+    <div class="modal-head" id="eventModalHead">
+      <span class="tag" id="emType">类型</span>
+      <span class="badge" id="emStatus">状态</span>
+    </div>
+    <h2 id="emTitle">培训主题</h2>
+    <div class="modal-meta" id="emMeta">主讲人 · 部门 · 时间 · 地点</div>
+    <div class="modal-grid">
+      <div><span>📅 时间</span><b id="emTime">—</b></div>
+      <div><span>📍 地点</span><b id="emLoc">—</b></div>
+      <div><span>👤 主讲人</span><b id="emHost">—</b></div>
+      <div><span>🏢 发起部门</span><b id="emDept">—</b></div>
+      <div><span>⏱ 时长</span><b id="emDur">—</b></div>
+      <div><span>👥 参与对象</span><b id="emAud">—</b></div>
+    </div>
+    <div class="modal-desc" id="emDesc"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="emKB">📚 查看材料</button>
+      <button class="btn primary" id="emDetail">前往详情页</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 流程图全屏查看 Modal ========== -->
+<div class="flow-modal" id="flowModal" hidden>
+  <div class="flow-modal-bar">
+    <span id="flowModalTitle">流程图</span>
+    <div class="flow-tools">
+      <button class="flow-btn" id="fmOut">−</button>
+      <span class="flow-zoom" id="fmZoom">100%</span>
+      <button class="flow-btn" id="fmIn">+</button>
+      <button class="flow-btn" id="fmReset">↻ 重置</button>
+      <button class="flow-btn" id="fmFit">⤢ 适应宽度</button>
+      <button class="flow-btn" id="fmFitH">⇕ 适应高度</button>
+      <button class="flow-btn" id="fmClose">✕ 关闭</button>
+    </div>
+  </div>
+  <div class="flow-modal-stage" id="fmStage"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
